@@ -314,6 +314,9 @@ fetch("data.json?t=" + Date.now()).then(r => r.json()).then(render).catch(() => 
 });
 
 function render({ checked_at, schools }) {
+  // 資工所改書審的學校，它的筆試日是別的系所的，整頁都不列（有 examLabel 的面試日保留）
+  schools.forEach(s => { if (s.csie === "review" && !s.examLabel) delete s.exam; });
+
   // 筆試撞期：同一天有兩間以上
   const examCount = {};
   schools.forEach(s => (s.exam || []).forEach(e => examCount[e] = (examCount[e] || 0) + 1));
@@ -325,7 +328,7 @@ function render({ checked_at, schools }) {
     ["out", "plan", "none"].map(k => `<span class="pill"><i class="dot" style="background:${STATUS[k].color}"></i>${STATUS[k].group} <b>${n(k)}</b></span>`).join("") +
     `<span class="pill">最後檢查 <b class="mono">${checked_at.slice(5, 16).replace("T", " ").replace("-", "/")}</b></span>`;
 
-  // 資工所改書審的學校，它的筆試日是別的系所，不算進倒數
+  // 倒數只算筆試，書審學校的面試日不算
   const exams = schools.filter(s => s.csie !== "review").flatMap(s => (s.exam || []).map(e => [parse(e), s.name])).filter(([d]) => d >= today).sort((a, b) => a[0] - b[0]);
   document.getElementById("countdown").innerHTML = exams.length
     ? `<div class="k">距離第一場筆試</div><div class="n">${daysTo(exams[0][0])}<small>天</small></div><div class="d">${mdw(exams[0][0])} ${exams.filter(([d]) => +d === +exams[0][0]).map(x => x[1]).join("、")}</div>`
@@ -405,7 +408,7 @@ function render({ checked_at, schools }) {
     if (s.announce) rows.push(["", "簡章公告", mdw(parse(s.announce)) + (s.annNote ? ` <span style="color:var(--muted);font-family:var(--sans);font-size:.8rem">${s.annNote}</span>` : ""), ""]);
     else if (s.announceText) rows.push(["", "簡章公告", "預定 " + s.announceText, "txt"]);
     rows.push(["reg", "網路報名", s.reg ? `${mdw(parse(s.reg[0]))} – ${mdw(parse(s.reg[1]))}` : "未公布", s.reg ? "" : "na"]);
-    rows.push(["exam", s.examLabel || "筆試", s.exam ? s.exam.map(e => mdw(parse(e))).join("、") : "未公布", s.exam ? "" : "na"]);
+    if (s.exam || s.csie !== "review") rows.push(["exam", s.examLabel || "筆試",s.exam ? s.exam.map(e => mdw(parse(e))).join("、") : "未公布", s.exam ? "" : "na"]);
     if (s.release) rows.push(["", "放榜", s.release, "txt"]);
     const flags = [
       s.csie ? `<span class="flag m-${s.csie}">資工所 ${s.csie === "review" ? "書審" : "筆試"}${s.csieRef ? `（依 ${s.csieRef}）` : ""}</span>` : "",
